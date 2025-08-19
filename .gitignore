@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+.env
+.idea/
+.vscode/
+.DS_Store
+
+# Node / Frontend caches
+node_modules/
+
+# Outputs
+outputs/
+inputs/
+logs/
+
+# Compiled
+*.log
+
+# OS
+Thumbs.db

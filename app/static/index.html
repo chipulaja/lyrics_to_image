@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lyrics ➜ Image</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Lyrics ➜ Image</h1>
+      <p>Generate images from song lyrics using LM Studio + ComfyUI (Flux Kontext)</p>
+    </header>
+
+    <main class="layout">
+      <section class="left">
+        <form id="gen-form">
+          <label>Lyrics</label>
+          <textarea id="lyrics" placeholder="Paste lyrics here..." required></textarea>
+
+          <div class="row">
+            <div>
+              <label>Dimension Preset</label>
+              <select id="dimension">
+                <option value="default">Default (1024×1024)</option>
+                <option value="ig_feed_4_5">IG Feed 4:5 (1024×1280)</option>
+                <option value="ig_story_9_16">Story/Reel 9:16 (1080×1920)</option>
+                <option value="square_1_1">Square 1:1 (1024×1024)</option>
+                <option value="landscape_16_9">Landscape 16:9 (1920×1080)</option>
+              </select>
+            </div>
+            <div>
+              <label>Custom Size (optional)</label>
+              <div class="inline">
+                <input type="number" id="width" placeholder="W" min="64" />
+                <span>×</span>
+                <input type="number" id="height" placeholder="H" min="64" />
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label>Actor (optional)</label>
+              <input type="text" id="actor" placeholder="e.g., John Doe" />
+            </div>
+            <div>
+              <label>Concept (optional)</label>
+              <input type="text" id="concept" placeholder="e.g., cyberpunk neon" />
+            </div>
+          </div>
+
+          <div class="row">
+            <div style="grid-column:1 / -1;">
+              <label>Sampler/Seed/Steps/CFG</label>
+              <div class="grid4">
+                <input type="text" id="sampler" placeholder="euler" />
+                <input type="number" id="seed" placeholder="seed" />
+                <input type="number" id="steps" placeholder="steps" />
+                <input type="number" step="0.1" id="cfg" placeholder="cfg" />
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label>Workflow</label>
+              <select id="workflow">
+                <option value="base">Flux Base</option>
+                <option value="krea">Flux Dev Krea</option>
+              </select>
+              <div class="small">Note: if a reference image is used, the app will automatically use Flux Kontext.</div>
+            </div>
+          </div>
+
+          <section id="prep-section" class="card">
+            <h3>Prepare Reference (pad to selected size)</h3>
+            <p class="small">If the reference image is small or has a different aspect ratio, prepare it first to match the selected size (padding with the edge color).</p>
+            <div class="row">
+              <div>
+                <label>Image to prepare</label>
+                <input type="file" id="prep_image" accept="image/*" />
+              </div>
+              <div>
+                <label class="inline" style="justify-content:space-between;gap:12px">
+                  <span>Preview</span>
+                  <span class="inline" style="gap:6px">
+                    <input type="checkbox" id="toggle-prepared" checked />
+                    <span class="small">Show</span>
+                  </span>
+                </label>
+                <div class="inline">
+                  <button type="button" id="btn-prepare">Prepare</button>
+                  <button type="button" id="btn-clear-prepared" class="secondary">Clear</button>
+                </div>
+                <div class="inline" style="gap:6px">
+                  <button type="button" id="nudge-left" class="tiny">◀</button>
+                  <button type="button" id="nudge-right" class="tiny">▶</button>
+                  <button type="button" id="nudge-up" class="tiny">▲</button>
+                  <button type="button" id="nudge-down" class="tiny">▼</button>
+                </div>
+              </div>
+            </div>
+            <input type="hidden" id="prepared_ref" />
+            <input type="hidden" id="prepared_offset_x" value="0" />
+            <input type="hidden" id="prepared_offset_y" value="0" />
+            <div id="prepared_preview" class="preview hidden">
+              <div class="small">Prepared to <span id="prepared_size"></span></div>
+              <img id="prepared_img" alt="Prepared reference" />
+              <div class="small">Tip: use the ◀ ▶ ▲ ▼ buttons to nudge the position (the prepared image will regenerate with the offset).</div>
+            </div>
+          </section>
+
+          <button id="btn-generate" type="submit">Generate</button>
+          <div id="progress" class="progress hidden">
+            <div id="progress-bar" class="bar"></div>
+            <div id="progress-text" class="msg">Waiting...</div>
+          </div>
+        </form>
+
+        <section id="results" class="results hidden">
+          <h3>Results</h3>
+          <div id="images" class="images"></div>
+          <details>
+            <summary>Prompts</summary>
+            <pre id="prompts"></pre>
+          </details>
+        </section>
+      </section>
+
+      <aside class="right">
+        <h3>Run History</h3>
+        <div id="history"></div>
+      </aside>
+    </main>
+
+    <footer>
+      <div class="inline" style="justify-content:space-between;align-items:baseline;gap:8px">
+        <small>LM Studio API: <code id="lm-url"></code></small>
+        <button type="button" id="btn-edit-system" class="link-btn" title="Edit Prompt System">Edit Prompt System</button>
+      </div>
+      <div><small>
+        Image generation powered by ComfyUI and Flux models. Lyrics analysis powered by LM Studio.
+        See <a href="/static/third_party_notices.html" target="_blank" rel="noopener">Third-Party Notices & Licenses</a>.
+      </small></div>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+
+  <!-- System Prompt Modal -->
+  <div id="system-modal" class="modal hidden">
+    <div class="modal-dialog">
+      <div class="modal-title">
+        <h3>Edit Prompt System</h3>
+        <button type="button" id="system-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <p class="small">Customize the instruction used for generating prompts from lyrics. Leave empty to use default.</p>
+      <p class="warn small">Warning: Changing PROMPT_SYSTEM may affect output quality or stability. Make sure you understand the consequences before saving.</p>
+      <textarea id="system-text" style="min-height:160px" placeholder="Enter system prompt..."></textarea>
+      <div class="inline" style="justify-content: space-between; gap:8px; margin-top:8px">
+        <div class="inline" style="gap:8px">
+          <button type="button" id="system-load-default" class="secondary" style="width:auto">Load Default into Editor</button>
+          <button type="button" id="system-reset-default" class="secondary" style="width:auto">Reset to Default</button>
+        </div>
+        <div class="inline" style="gap:8px">
+          <button type="button" id="system-cancel" class="secondary" style="width:auto">Cancel</button>
+          <button type="button" id="system-save" style="width:auto">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Detail Modal -->
+  <div id="history-modal" class="modal hidden">
+    <div class="modal-dialog">
+      <div class="modal-title">
+        <h3>History Details</h3>
+        <button type="button" id="history-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="history-meta" class="small"></div>
+      <details open>
+        <summary>Request</summary>
+        <div class="stack">
+          <div class="field-block">
+            <label>Lyrics</label>
+            <textarea id="history-lyrics" class="mono" placeholder="" readonly></textarea>
+          </div>
+          <div class="field-block">
+            <label>Request JSON</label>
+            <pre id="history-request" class="small codeblock" style="max-height:220px;overflow:auto"></pre>
+          </div>
+        </div>
+      </details>
+      <label>Images</label>
+      <div id="history-images" class="thumb-strip"></div>
+      <label>Prompts (editable JSON array)</label>
+      <textarea id="history-prompts" style="min-height:180px" placeholder='["prompt 1", "prompt 2"]'></textarea>
+      <div class="inline" style="justify-content:flex-end; gap:8px; margin-top:8px">
+        <button type="button" id="history-load" class="secondary" style="width:auto">Load to UI</button>
+        <button type="button" id="history-render" style="width:auto">Render Now</button>
+        <button type="button" id="history-cancel" class="secondary" style="width:auto">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div id="lightbox" class="lightbox hidden" aria-hidden="true">
+    <button type="button" id="lb-close" class="icon-btn lb-close" aria-label="Close">✕</button>
+    <button type="button" id="lb-prev" class="icon-btn lb-nav lb-prev" aria-label="Previous">‹</button>
+    <img id="lb-img" alt="Preview" />
+    <button type="button" id="lb-next" class="icon-btn lb-nav lb-next" aria-label="Next">›</button>
+  </div>
+</body>
+</html>
